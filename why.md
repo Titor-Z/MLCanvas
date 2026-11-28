@@ -281,4 +281,13 @@ Figma 是“给人用的 GUI + 后来塞进去的 AI”，我们是“给 AI 用
 
 ---
 
+## 八、踩坑记录
+
+- **Windows 设计窗口白屏（0.5.2）**：`getCurrentWindow().label` 与 URL hash 在 Windows 新建 WebviewWindow 里都不可靠，
+  单靠它们做窗口路由会把设计窗挂成主页。以 Rust 侧 `window_role` 命令读取调用方窗口 label 为权威信号，hash 仅兜底；
+  新建设计窗口再加一次 reload 兜底首次导航被吞。调试时不要因为 JS 侧 label 返回 `main` 就断定设计窗不存在——
+  Tauri manager 里的真实标签仍是 `design`。
+
+---
+
 *本文档随项目演进持续更新。Agent 每次开始工作前，应先读取本文件。*

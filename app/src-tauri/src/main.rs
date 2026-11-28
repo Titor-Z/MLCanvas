@@ -87,6 +87,7 @@ fn main() {
             commands::get_active_project,
             commands::agent_client,
             commands::debug_log,
+            commands::window_role,
             commands::list_artboards,
             commands::read_artboard,
             commands::write_artboard,

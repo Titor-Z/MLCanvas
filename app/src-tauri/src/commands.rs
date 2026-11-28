@@ -262,13 +262,27 @@ pub fn open_project(app: AppHandle, name: String, state: State<AppState>) -> Res
     if let Some(win) = app.get_webview_window("design") {
         let _ = win.set_focus();
     } else {
-        WebviewWindowBuilder::new(&app, "design", WebviewUrl::App("index.html".into()))
-            .title("聿Canvas")
-            .inner_size(1280.0, 800.0)
-            .min_inner_size(960.0, 600.0)
-            .decorations(false)
-            .build()
-            .map_err(|e| format!("打开设计窗口失败: {e}"))?;
+        // 用 hash 显式指定路由：Windows 新建窗口里 getCurrentWindow().label 偶发不可靠，
+        // 只靠 label 会把设计窗误挂成 HomeApp，表现为白屏。
+        WebviewWindowBuilder::new(
+            &app,
+            "design",
+            WebviewUrl::App("index.html#design".into()),
+        )
+        .title("聿Canvas")
+        .inner_size(1280.0, 800.0)
+        .min_inner_size(960.0, 600.0)
+        .decorations(false)
+        .build()
+        .map_err(|e| format!("打开设计窗口失败: {e}"))?;
+        // 与 main 窗口相同的兜底：首次导航偶发被吞时重载一次（hash 会保留）
+        let reload_app = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            if let Some(win) = reload_app.get_webview_window("design") {
+                let _ = win.reload();
+            }
+        });
     }
     // 进入设计模式后主页窗口退出舞台；设计窗口关闭时由 main.rs 重建主页
     if let Some(home) = app.get_webview_window("main") {
@@ -292,6 +306,17 @@ pub fn agent_client(state: State<AppState>) -> String {
 #[tauri::command]
 pub fn debug_log(msg: String) {
     eprintln!("[mlcanvas:js] {msg}");
+}
+
+/// 前端路由用的窗口角色：在 Rust 侧读取调用方窗口的 label，
+/// 绕开 Windows 上 getCurrentWindow().label 偶发不可靠的问题。
+#[tauri::command]
+pub fn window_role(window: tauri::Window) -> String {
+    if window.label() == "design" {
+        "design".into()
+    } else {
+        "main".into()
+    }
 }
 
 /// 系统目录选择器：返回所选目录绝对路径，取消返回 None

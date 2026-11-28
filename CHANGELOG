@@ -1,5 +1,12 @@
 # CHANGELOG
 
+## 0.5.2 — 2026-11-29
+
+- 修 Windows 打开项目后设计窗口白屏/显示主页：前端原先靠 `getCurrentWindow().label` 与 URL hash 判断窗口角色，
+  两者在 Windows 新建 WebviewWindow 中均不可靠，导致设计窗挂载了 `HomeApp`。
+  改为 Rust 侧 `window_role` 命令读取调用方窗口 label 作为权威路由信号，hash/query/label 仅作兜底；
+  设计窗口 URL 显式带 `#design`，并对新窗增加一次 reload 兜底首次导航被吞。
+
 ## 0.5.1 — 2026-10-18
 
 - 修 Windows 启动主页白屏：启动期"重导航兜底"原本写死 `tauri://localhost/index.html`，

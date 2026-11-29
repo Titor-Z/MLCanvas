@@ -283,10 +283,14 @@ Figma 是“给人用的 GUI + 后来塞进去的 AI”，我们是“给 AI 用
 
 ## 八、踩坑记录
 
-- **Windows 设计窗口白屏（0.5.2）**：`getCurrentWindow().label` 与 URL hash 在 Windows 新建 WebviewWindow 里都不可靠，
-  单靠它们做窗口路由会把设计窗挂成主页。以 Rust 侧 `window_role` 命令读取调用方窗口 label 为权威信号，hash 仅兜底；
-  新建设计窗口再加一次 reload 兜底首次导航被吞。调试时不要因为 JS 侧 label 返回 `main` 就断定设计窗不存在——
-  Tauri manager 里的真实标签仍是 `design`。
+- **Windows 设计窗口白屏（0.5.3 正解）**：0.5.2 曾误判为前端路由问题（`getCurrentWindow().label` / hash 不可靠），
+  实际根因是在 `#[tauri::command]` 里调用 `WebviewWindowBuilder::build()` 死锁：
+  原生窗口壳已经出现，但 Webview2 永不初始化，只剩系统标题栏按钮、内容全白。
+  诊断手法：用 Windows UI Automation 枚举窗口子元素——正常主页有几十个控件，白屏设计窗只有 7 个系统控件；
+  在 `build()` 前后打日志可见调用卡住不返回。
+  正解是把 design 窗口写进 `tauri.conf.json` 预建为 `visible: false`，运行时只 `show`/`hide`，
+  关闭时用 `prevent_close` + `hide` 并恢复主页。不要在 IPC command 或窗口事件回调里创建窗口。
+  路由仍保留 Rust 侧 `window_role` 作为权威信号，hash 仅兜底。
 
 ---
 

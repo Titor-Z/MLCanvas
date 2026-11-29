@@ -1,11 +1,18 @@
 # CHANGELOG
 
+## 0.5.3 — 2026-11-29
+
+- **真正修复** Windows 打开项目后设计窗口白屏：0.5.2 只改了前端路由判定，白屏其实另有原因。
+  在 `#[tauri::command]` 里调用 `WebviewWindowBuilder::build()` 会死锁——原生窗口壳创建成功，
+  但 Webview2 始终不初始化，窗口只剩系统标题栏按钮，内容全白。
+  改为在 `tauri.conf.json` 预建隐藏的 design 窗口，打开项目时只 `show`/`hide`，运行时不再创建或销毁窗口；
+  关闭设计窗改为 `prevent_close` + `hide` 并恢复主页显示。保留 `window_role` 作为窗口路由的权威信号。
+
 ## 0.5.2 — 2026-11-29
 
-- 修 Windows 打开项目后设计窗口白屏/显示主页：前端原先靠 `getCurrentWindow().label` 与 URL hash 判断窗口角色，
-  两者在 Windows 新建 WebviewWindow 中均不可靠，导致设计窗挂载了 `HomeApp`。
-  改为 Rust 侧 `window_role` 命令读取调用方窗口 label 作为权威路由信号，hash/query/label 仅作兜底；
-  设计窗口 URL 显式带 `#design`，并对新窗增加一次 reload 兜底首次导航被吞。
+- 调整窗口路由：Rust 侧 `window_role` 命令读取调用方窗口 label 作为权威信号，hash/query/label 仅作兜底，
+  设计窗 URL 显式带 `#design`。
+- 注：本版本**未能修复白屏**，真正原因见 0.5.3。
 
 ## 0.5.1 — 2026-10-18
 

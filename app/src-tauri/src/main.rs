@@ -57,23 +57,19 @@ fn main() {
             ws_server::start(handle);
             Ok(())
         })
-        // 设计窗口关闭时回到主页，而不是退出应用
+        // 设计窗口关闭时回到主页，而不是退出应用。
+        // 两个窗口都在配置里预建，只切换显示，避免在事件回调里再次创建 Webview。
         .on_window_event(|window, event| {
-            if window.label() == "design" {
-                if let tauri::WindowEvent::Destroyed = event {
-                    let app = window.app_handle();
-                    if app.get_webview_window("main").is_none() {
-                        let _ = tauri::WebviewWindowBuilder::new(
-                            app,
-                            "main",
-                            tauri::WebviewUrl::App("index.html".into()),
-                        )
-                        .title("聿Canvas")
-                        .inner_size(960.0, 640.0)
-                        .min_inner_size(720.0, 480.0)
-                        .decorations(false)
-                        .build();
-                    }
+            if window.label() != "design" {
+                return;
+            }
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+                let app = window.app_handle();
+                if let Some(home) = app.get_webview_window("main") {
+                    let _ = home.show();
+                    let _ = home.set_focus();
                 }
             }
         })

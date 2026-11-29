@@ -1,6 +1,6 @@
 use serde::Serialize;
 use std::path::PathBuf;
-use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::state::{self, AppState};
 
@@ -259,34 +259,20 @@ pub fn open_project(app: AppHandle, name: String, state: State<AppState>) -> Res
     // watcher 重挂到新项目的 artboards/
     crate::watcher::remount(&name);
 
-    if let Some(win) = app.get_webview_window("design") {
-        let _ = win.set_focus();
-    } else {
-        // 用 hash 显式指定路由：Windows 新建窗口里 getCurrentWindow().label 偶发不可靠，
-        // 只靠 label 会把设计窗误挂成 HomeApp，表现为白屏。
-        WebviewWindowBuilder::new(
-            &app,
-            "design",
-            WebviewUrl::App("index.html#design".into()),
-        )
-        .title("聿Canvas")
-        .inner_size(1280.0, 800.0)
-        .min_inner_size(960.0, 600.0)
-        .decorations(false)
-        .build()
-        .map_err(|e| format!("打开设计窗口失败: {e}"))?;
-        // 与 main 窗口相同的兜底：首次导航偶发被吞时重载一次（hash 会保留）
-        let reload_app = app.clone();
-        std::thread::spawn(move || {
-            std::thread::sleep(std::time::Duration::from_secs(2));
-            if let Some(win) = reload_app.get_webview_window("design") {
-                let _ = win.reload();
-            }
-        });
+    // 设计窗口在 tauri.conf.json 中预建为隐藏窗口：Windows 上从 IPC command 里
+    // 调用 WebviewWindowBuilder::build() 会死锁（原生壳出现但 Webview 永不初始化，纯白）。
+    // 这里只显示已存在的窗口，不创建。
+    match app.get_webview_window("design") {
+        Some(win) => {
+            let _ = win.show();
+            let _ = win.set_focus();
+        }
+        None => return Err("设计窗口未初始化".into()),
     }
-    // 进入设计模式后主页窗口退出舞台；设计窗口关闭时由 main.rs 重建主页
+    // 进入设计模式后主页窗口退出舞台；设计窗口关闭时由 main.rs 恢复显示主页。
+    // 这里用 hide 而不是 close：两个窗口都在配置里预建，运行时绝不销毁重建。
     if let Some(home) = app.get_webview_window("main") {
-        let _ = home.close();
+        let _ = home.hide();
     }
     app.emit_to("design", "project-opened", name).map_err(|e| e.to_string())
 }
